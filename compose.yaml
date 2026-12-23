@@ -1,0 +1,12 @@
+services:
+  milo:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    ports: ["127.0.0.1:3000:3000"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["milo_data:/app/data"]
+    init: true
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  milo_data:

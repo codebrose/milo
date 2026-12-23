@@ -1,0 +1,48 @@
+import { createServer } from 'node:http';
+import { config } from './config.js';
+import { get, run } from './db.js';
+import { verify, parse, send } from './mithenga.js';
+import { respond } from './agent.js';
+import { tick } from './scheduler.js';
+
+let busy = false;
+async function drain() {
+  if (busy) return;
+  busy = true;
+  try {
+    let m;
+    while ((m = get('SELECT * FROM inbox WHERE done=0 ORDER BY rowid LIMIT 1'))) {
+      try {
+        // Store the reply first so a failed send never repeats actions
+        const reply = m.reply || await respond(m.text);
+        run('UPDATE inbox SET reply=? WHERE id=?', reply, m.id);
+        await send(reply);
+        run('UPDATE inbox SET done=1 WHERE id=?', m.id);
+      } catch (err) {
+        console.error(err.message);
+        run('UPDATE inbox SET attempts=attempts+1, done=(attempts>=2) WHERE id=?', m.id);
+        break;
+      }
+    }
+  } finally { busy = false; }
+}
+
+createServer(async (req, res) => {
+  const end = code => res.writeHead(code).end();
+  if (req.url === '/health') return end(200);
+  if (req.method !== 'POST' || req.url !== '/webhook') return end(404);
+  if (!verify(req)) return end(401);
+  try {
+    let raw = '';
+    for await (const chunk of req) {
+      raw += chunk;
+      if (raw.length > 100000) return end(413);
+    }
+    const m = parse(JSON.parse(raw));
+    if (m.id && m.text && m.from === config.owner) run('INSERT OR IGNORE INTO inbox(id,text) VALUES(?,?)', m.id, m.text);
+    end(200);
+    drain();
+  } catch { end(400); }
+}).listen(config.port, () => console.log(`Milo listening on ${config.port}`));
+
+setInterval(() => { drain(); tick().catch(err => console.error(err.message)); }, 30000);
