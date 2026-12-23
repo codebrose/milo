@@ -14,7 +14,7 @@ export async function tick() {
   const open = "status NOT IN ('completed','cancelled')";
   const due = [
     ...all(`SELECT *, 'reminded_at' AS flag, 'Reminder' AS label FROM tasks WHERE ${open} AND remind_at<=? AND reminded_at IS NULL`, t),
-    ...all(`SELECT *, 'overdue_at' AS flag, 'Overdue' AS label FROM tasks WHERE ${open} AND due_at<=? AND overdue_at IS NULL AND reminded_at IS NOT NULL AND reminded_at<due_at`, t)
+    ...all(`SELECT *, 'overdue_at' AS flag, 'Overdue' AS label FROM tasks WHERE ${open} AND due_at<=? AND overdue_at IS NULL`, t)
   ];
   for (const task of due) {
     if (quiet() && task.priority !== 'high') continue;

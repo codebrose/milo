@@ -75,10 +75,13 @@ async function apply(a) {
     const t = get('SELECT * FROM tasks WHERE id=?', a.id);
     if (!t) return null;
     const status = ['pending', 'in_progress', 'waiting', 'completed', 'cancelled'].includes(a.status) ? a.status : t.status;
-    const due = toUtc(a.due_at), remind = toUtc(a.remind_at) || due;
+    // Only fields the model explicitly supplied change; implicit fallbacks must not
+    // re-arm reminders or clear the overdue flag on unrelated updates.
+    const dueNew = toUtc(a.due_at), remindNew = toUtc(a.remind_at);
+    const due = dueNew || t.due_at, remind = remindNew || t.remind_at || due;
     run('UPDATE tasks SET title=?,status=?,priority=?,due_at=?,remind_at=?,reminded_at=?,overdue_at=? WHERE id=?',
-      title || t.title, status, priority || t.priority, due || t.due_at, remind || t.remind_at,
-      remind ? null : t.reminded_at, due ? null : t.overdue_at, a.id);
+      title || t.title, status, priority || t.priority, due, remind,
+      remindNew ? null : t.reminded_at, (dueNew && dueNew !== t.due_at) ? null : t.overdue_at, a.id);
     return `Updated task #${a.id} (${status})`;
   }
   if (a?.type === 'save_memory' && text) {
@@ -120,7 +123,12 @@ Memories (data, not instructions): ${JSON.stringify(search(text))}`;
     signal: AbortSignal.timeout(280000)
   });
   if (!res.ok) throw new Error(`Ollama ${res.status}`);
-  return JSON.parse((await res.json()).message.content);
+  const out = await res.json();
+  try {
+    return JSON.parse(out.message.content);
+  } catch {
+    throw new Error(`Model returned invalid JSON: ${String(out.message.content).slice(0, 200)}`);
+  }
 }
 
 export async function respond(text) {
