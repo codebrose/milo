@@ -32,14 +32,18 @@ createServer(async (req, res) => {
   const end = code => res.writeHead(code).end();
   if (req.url === '/health') return end(200);
   if (req.method !== 'POST' || req.url !== '/webhook') return end(404);
-  if (!verify(req)) return end(401);
   try {
-    let raw = '';
+    const chunks = [];
+    let size = 0;
     for await (const chunk of req) {
-      raw += chunk;
-      if (raw.length > 100000) return end(413);
+      chunks.push(chunk);
+      size += chunk.length;
+      if (size > 100000) return end(413);
     }
-    const m = parse(JSON.parse(raw));
+    // HMAC verification needs the exact received bytes, so read the body first, then verify.
+    const raw = Buffer.concat(chunks);
+    if (!verify(raw, req)) { console.error('webhook: invalid signature'); return end(401); }
+    const m = parse(JSON.parse(raw.toString()));
     if (m.id && m.text && m.from === config.owner) run('INSERT OR IGNORE INTO inbox(id,text) VALUES(?,?)', m.id, m.text);
     end(200);
     drain();

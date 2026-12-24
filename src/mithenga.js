@@ -1,23 +1,22 @@
-// ADAPTER FOR MITHENGA (outbound half per current developer docs):
-//   base URL from MITHENGA_API_BASE_URL (e.g. https://mithenga.com/api/v1)
-//   auth: X-API-Key header (MITHENGA_API_KEY)
-//   send: POST /accounts/:id/messages/send  (:id = MITHENGA_ACCOUNT_ID)
-// The outbound body below ({to, text}) and the webhook half (verify/parse) are still
-// placeholder shapes: Mithenga's public docs do not document the inbound payload or the
-// webhook signature algorithm. Finalize both against the webhook "Test" delivery details.
-import { timingSafeEqual } from 'node:crypto';
+// ADAPTER FOR MITHENGA.
+// Outbound (per developer docs): X-API-Key auth, POST /accounts/:id/messages/send,
+// :id = MITHENGA_ACCOUNT_ID, base URL = MITHENGA_API_BASE_URL (e.g. https://mithenga.com/api/v1).
+// Inbound: HMAC-SHA256 webhook signature over the raw request body, header
+// 'x-mithenga-signature', scheme "sha256=<hex>" — header name and scheme still need
+// confirming against a real webhook "Test" delivery, as do the parse() field names.
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { config } from './config.js';
 
-// PLACEHOLDER: replace with Mithenga's real webhook signature validation once the
-// signature header name and algorithm are known. Shared-secret compare stays as a
-// stopgap so the endpoint is not wide open in the meantime.
-export function verify(req) {
-  const given = Buffer.from(String(req.headers['x-webhook-secret'] || ''));
-  const want = Buffer.from(config.secret);
+// rawBody is the exact request bytes (Buffer preferred); a string must be the raw undecoded payload.
+export function verify(rawBody, req) {
+  const signature = String(req.headers['x-mithenga-signature'] || '');
+  const expected = 'sha256=' + createHmac('sha256', config.secret).update(rawBody).digest('hex');
+  const given = Buffer.from(signature);
+  const want = Buffer.from(expected);
   return given.length === want.length && timingSafeEqual(given, want);
 }
 
-// PLACEHOLDER field names: {id, from, text}. Re-map here once the real webhook body is known.
+// PLACEHOLDER field names: {id, from, text}. Re-map once a real webhook body is captured.
 export const parse = body => ({
   id: String(body?.id || ''),
   from: String(body?.from || '').replace(/\D/g, ''),
