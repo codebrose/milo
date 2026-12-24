@@ -16,11 +16,12 @@ export function verify(rawBody, req) {
   return given.length === want.length && timingSafeEqual(given, want);
 }
 
-// PLACEHOLDER field names: {id, from, text}. Re-map once a real webhook body is captured.
+// Inbound field mapping confirmed from a real Mithenga webhook delivery:
+// id = data.messageId, from = data.waId, text = data.body.
 export const parse = body => ({
-  id: String(body?.id || ''),
-  from: String(body?.from || '').replace(/\D/g, ''),
-  text: typeof body?.text === 'string' ? body.text.slice(0, 2000) : ''
+  id: String(body?.data?.messageId || ''),
+  from: String(body?.data?.waId || '').replace(/\D/g, ''),
+  text: typeof body?.data?.body === 'string' ? body.data.body.slice(0, 2000) : ''
 });
 
 export async function send(text, to = config.owner) {
