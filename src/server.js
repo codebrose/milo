@@ -43,7 +43,12 @@ createServer(async (req, res) => {
     // HMAC verification needs the exact received bytes, so read the body first, then verify.
     const raw = Buffer.concat(chunks);
     if (!verify(raw, req)) { console.error('webhook: invalid signature'); return end(401); }
-    const m = parse(JSON.parse(raw.toString()));
+    const body = JSON.parse(raw.toString());
+    // TEMP instrumentation: logs verified inbound payloads so real Mithenga deliveries can be
+    // mapped onto parse(). Remove once parse() matches the actual field names.
+    console.log('MITHENGA PAYLOAD:', JSON.stringify(body, null, 2));
+    const m = parse(body);
+    console.log('MILO PARSED:', JSON.stringify(m));
     if (m.id && m.text && m.from === config.owner) run('INSERT OR IGNORE INTO inbox(id,text) VALUES(?,?)', m.id, m.text);
     end(200);
     drain();
