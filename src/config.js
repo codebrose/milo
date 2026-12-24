@@ -5,8 +5,8 @@ export const config = {
   tz: e.TIMEZONE || 'Africa/Blantyre',
   ollamaUrl: e.OLLAMA_BASE_URL || 'http://127.0.0.1:11434',
   model: e.OLLAMA_MODEL || 'qwen3.5:4b',
-  apiUrl: e.MITHENGA_API_BASE_URL || '',
-  apiToken: e.MITHENGA_API_TOKEN || '',
+  apiUrl: (e.MITHENGA_API_BASE_URL || '').replace(/\/+$/, ''),
+  apiKey: e.MITHENGA_API_KEY || e.MITHENGA_API_TOKEN || '',
   accountId: e.MITHENGA_ACCOUNT_ID || '',
   secret: e.MITHENGA_WEBHOOK_SECRET || '',
   owner: (e.WHATSAPP_ALLOWED_NUMBER || '').replace(/\D/g, ''),
@@ -21,3 +21,4 @@ for (const [k, v] of [['QUIET_START', config.quietStart], ['QUIET_END', config.q
   if (!Number.isInteger(v) || v < 0 || v > 23) throw new Error(`${k} must be an hour between 0 and 23`);
 if (!Number.isInteger(config.maxPerHour) || config.maxPerHour < 1) throw new Error('MAX_PROACTIVE_PER_HOUR must be a positive integer');
 if (config.apiUrl && !config.accountId) console.warn('MITHENGA_ACCOUNT_ID is not set; outbound sends will likely be rejected.');
+if (config.apiUrl && !config.apiKey) console.warn('MITHENGA_API_KEY is not set; outbound sends will be rejected.');

@@ -25,6 +25,6 @@ Names must be single words; numbers are international digits. Re-running replace
 /send NAME message...
 
 ## Before going live
-- Edit src/mithenga.js to match Mithenga's real API and webhook verification, including the exact request shape for MITHENGA_ACCOUNT_ID (header vs body field name).
+- Finalize src/mithenga.js against Mithenga's webhook "Test" delivery: map the real inbound JSON fields in parse(), and implement the documented signature check in verify() (replace the shared-secret stopgap). Confirm the outbound body fields ({to, text}) against the send endpoint's response.
 - Put an HTTPS reverse proxy in front.
 - Back up the milo_data volume.
